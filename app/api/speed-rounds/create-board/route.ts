@@ -4,8 +4,12 @@ import { NextResponse } from "next/server";
 import { HiddenColor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { boardPayloadSchema } from "@/lib/validation/schemas";
+import { requireAdminWithCsrf } from "@/lib/admin-auth";
 
 export async function POST(request: Request) {
+  const gate = await requireAdminWithCsrf(request);
+  if (gate) return gate;
+
   try {
     const json = await request.json();
     const payload = boardPayloadSchema.parse(json);

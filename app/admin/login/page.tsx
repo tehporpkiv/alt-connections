@@ -5,25 +5,36 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
+const DEFAULT_NEXT = "/admin/speed-rounds";
+
+// Only allow same-origin redirects starting with a single "/", not "//" or with a scheme.
+function sanitizeNext(value: string | null): string {
+  if (!value) return DEFAULT_NEXT;
+  if (!value.startsWith("/")) return DEFAULT_NEXT;
+  if (value.startsWith("//")) return DEFAULT_NEXT;
+  if (value.startsWith("/\\")) return DEFAULT_NEXT;
+  // No colons — blocks "/javascript:..." and protocol-relative forms.
+  if (value.includes(":")) return DEFAULT_NEXT;
+  return value;
+}
+
 export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
-  const [nextPath, setNextPath] = useState("/admin/speed-rounds");
+  const [nextPath, setNextPath] = useState(DEFAULT_NEXT);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const next = params.get("next");
-    if (next && next.startsWith("/")) {
-      setNextPath(next);
-    }
+    const next = sanitizeNext(params.get("next"));
+    setNextPath(next);
 
     fetch("/api/admin/session")
       .then((response) => response.json())
       .then((json) => {
         if (json.authenticated) {
-          window.location.href = next || "/admin/speed-rounds";
+          window.location.href = next;
         }
       })
       .catch(() => undefined);

@@ -13,8 +13,10 @@ function normalizeWord(word) {
 }
 
 function parseInputFile(fileArg) {
-  const fallback = "/Users/vikrantbakaya/Downloads/connections.json";
-  const inputPath = fileArg ? path.resolve(fileArg) : fallback;
+  if (!fileArg) {
+    throw new Error("Usage: node import-connections-json.js <path-to-connections.json>");
+  }
+  const inputPath = path.resolve(fileArg);
   if (!fs.existsSync(inputPath)) {
     throw new Error(`Input file not found: ${inputPath}`);
   }

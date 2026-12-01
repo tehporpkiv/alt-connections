@@ -3,16 +3,15 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { BoardStatus, HiddenColor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-
-type SubmissionGroup = {
-  label: string;
-  words: string[];
-  hiddenColor?: HiddenColor;
-};
+import { boardPayloadSchema } from "@/lib/validation/schemas";
+import { requireAdminWithCsrf } from "@/lib/admin-auth";
 
 export async function POST(request: Request) {
-  const { submissionId } = await request.json().catch(() => ({ submissionId: null }));
-  if (!submissionId) {
+  const gate = await requireAdminWithCsrf(request);
+  if (gate) return gate;
+
+  const { submissionId } = (await request.json().catch(() => ({}))) as { submissionId?: string };
+  if (!submissionId || typeof submissionId !== "string" || submissionId.length > 64) {
     return NextResponse.json({ ok: false, error: "submissionId required" }, { status: 400 });
   }
 
@@ -21,23 +20,33 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "submission not found" }, { status: 404 });
   }
 
-  const groups = (Array.isArray(submission.groups) ? submission.groups : []) as SubmissionGroup[];
-  const sourceWords = Array.isArray(submission.sourceWords) ? submission.sourceWords : [];
+  const parsed = boardPayloadSchema.safeParse({
+    sourceWords: submission.sourceWords,
+    groups: submission.groups,
+    difficulty: "medium",
+    authorName: submission.authorName,
+    notes: submission.notes ?? undefined,
+    status: "draft"
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ ok: false, error: "Submission fails board validation" }, { status: 422 });
+  }
+  const payload = parsed.data;
 
   const created = await prisma.speedBoard.create({
     data: {
       title: `Draft from submission ${submission.id.slice(0, 6)}`,
-      sourceWords,
-      difficulty: "medium",
+      sourceWords: payload.sourceWords,
+      difficulty: payload.difficulty,
       status: BoardStatus.draft,
-      authorName: submission.authorName,
-      notes: submission.notes,
+      authorName: payload.authorName,
+      notes: payload.notes,
       groups: {
-        create: groups.map((group, index) => ({
+        create: payload.groups.map((group, index) => ({
           groupIndex: index,
           label: group.label,
           words: group.words,
-          hiddenColor: group.hiddenColor ?? (["yellow", "green", "blue", "purple"][index] as HiddenColor)
+          hiddenColor: (group.hiddenColor ?? ["yellow", "green", "blue", "purple"][index]) as HiddenColor
         }))
       }
     }

@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT_ROOT="/Users/vikrantbakaya/Downloads/altconnections"
-
-if [[ ! -d "$PROJECT_ROOT" ]]; then
-  echo "[altconnections] Project directory not found: $PROJECT_ROOT"
-  exit 1
-fi
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 cd "$PROJECT_ROOT"
 

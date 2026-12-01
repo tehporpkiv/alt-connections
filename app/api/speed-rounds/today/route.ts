@@ -44,7 +44,8 @@ export async function GET() {
     const fallbackCandidates = await prisma.speedBoard.findMany({
       where: { status: { in: [BoardStatus.approved, BoardStatus.scheduled, BoardStatus.published] } },
       include: { groups: { orderBy: { groupIndex: "asc" } } },
-      orderBy: { createdAt: "asc" }
+      orderBy: { createdAt: "asc" },
+      take: 200
     });
 
     const fallbackBoards = pickDailyBoards(fallbackCandidates, 4, dayNumber(today));

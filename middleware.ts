@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ADMIN_COOKIE_NAME } from "@/lib/admin-constants";
+import { verifyAdminSession } from "@/lib/admin-auth-core";
 
 const ADMIN_API_PATHS = new Set([
   "/api/speed-rounds/create-board",
@@ -22,14 +23,18 @@ function needsAdmin(pathname: string): boolean {
   return false;
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (!needsAdmin(pathname)) return NextResponse.next();
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", pathname);
 
-  const requiredToken = process.env.ADMIN_SESSION_TOKEN;
+  if (!needsAdmin(pathname)) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
   const cookieValue = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
-  const isValid = Boolean(requiredToken && cookieValue && cookieValue === requiredToken);
-  if (isValid) return NextResponse.next();
+  const isValid = await verifyAdminSession(cookieValue);
+  if (isValid) return NextResponse.next({ request: { headers: requestHeaders } });
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -41,5 +46,12 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/workshop/admin/:path*", "/workshop/drafts", "/api/speed-rounds/:path*"]
+  matcher: [
+    "/admin/:path*",
+    "/workshop/admin/:path*",
+    "/workshop/drafts",
+    "/api/speed-rounds/:path*",
+    "/api/admin/:path*",
+    "/api/workshop/:path*"
+  ]
 };
